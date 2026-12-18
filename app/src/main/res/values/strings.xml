@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Maya</string>
+    <string name="brand_signature">Babu Divana rtx</string>
+    <string name="accessibility_service_label">Maya AI Control</string>
+    <string name="accessibility_service_description">Allows Maya AI to perform user-requested device actions such as Home, Back, Recent Apps, scrolling, tapping, typing, and verifying open screens. Never bypasses security, OTP, or payments.</string>
+    <string name="device_admin_description">Allows Maya AI to lock the screen strictly when you explicitly say "Hey Maya, lock my phone" or press Lock Screen. Never changes passwords or erases data.</string>
+    <string name="maya_tagline_en">Your Personal Hybrid AI Agent</string>
+</resources>

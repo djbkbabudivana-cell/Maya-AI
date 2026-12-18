@@ -1,0 +1,8 @@
+{
+  "firestore": [
+    {
+      "database": "ai-studio-android-maya-54620ab4-af6a-4938-afbc-c2c3c94c4067",
+      "rules": "firestore.rules"
+    }
+  ]
+}

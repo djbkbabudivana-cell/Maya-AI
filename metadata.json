@@ -1,0 +1,6 @@
+{
+  "name": "Maya",
+  "description": "Maya AI personal voice assistant and Android agent by Babu Divana rtx with Hybrid Offline+Online intelligence, Hindi/English voice, Accessibility device control, audio recording, personal memory, and task verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,193 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated Google user profile metadata linked to Maya AI account.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "privacyAccepted": { "type": "boolean" },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["uid", "displayName", "email", "privacyAccepted", "createdAt", "updatedAt"]
+    },
+    "LicensePublicConfig": {
+      "title": "LicensePublicConfig",
+      "description": "Non-sensitive public licensing metadata visible to signed-in users.",
+      "type": "object",
+      "properties": {
+        "ownerBrand": { "type": "string" },
+        "supportPhone": { "type": "string" },
+        "lifetimeCustomerEnabled": { "type": "boolean" },
+        "offlineGraceHours": { "type": "integer" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["ownerBrand", "supportPhone", "lifetimeCustomerEnabled", "offlineGraceHours", "updatedAt"]
+    },
+    "LicenseOwnerPrivate": {
+      "title": "LicenseOwnerPrivate",
+      "description": "Owner-only credential setup metadata storing salted PBKDF2-HMAC-SHA256 hash only.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "ownerUsername": { "type": "string" },
+        "passcodeHash": { "type": "string" },
+        "passcodeSalt": { "type": "string" },
+        "hashAlgorithm": { "type": "string" },
+        "setupCompleted": { "type": "boolean" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["ownerUid", "ownerName", "ownerUsername", "hashAlgorithm", "setupCompleted", "updatedAt"]
+    },
+    "LicensePlan": {
+      "title": "LicensePlan",
+      "description": "Configurable Maya AI Premium subscription or lifetime license plan.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "tier": { "type": "string", "enum": ["PREMIUM", "LIFETIME"] },
+        "durationDays": { "type": "integer" },
+        "priceInr": { "type": "integer" },
+        "maxDevices": { "type": "integer" },
+        "isActive": { "type": "boolean" },
+        "isLifetime": { "type": "boolean" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["name", "description", "tier", "durationDays", "priceInr", "maxDevices", "isActive", "isLifetime", "updatedAt"]
+    },
+    "ActivationCode": {
+      "title": "ActivationCode",
+      "description": "Owner-issued unique activation code keyed by SHA-256 hash of normalized code.",
+      "type": "object",
+      "properties": {
+        "codeHash": { "type": "string" },
+        "codePreview": { "type": "string" },
+        "planId": { "type": "string" },
+        "planName": { "type": "string" },
+        "tier": { "type": "string", "enum": ["PREMIUM", "LIFETIME"] },
+        "durationDays": { "type": "integer" },
+        "maxDevices": { "type": "integer" },
+        "status": { "type": "string", "enum": ["UNUSED", "REDEEMED", "REVOKED"] },
+        "assignedEmail": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "redeemedByUid": { "type": "string" },
+        "redeemedByUsername": { "type": "string" },
+        "createdAt": { "type": "timestamp" },
+        "redeemedAt": { "type": "timestamp" },
+        "codeExpiresAt": { "type": "timestamp" }
+      },
+      "required": ["codeHash", "codePreview", "planId", "planName", "tier", "durationDays", "maxDevices", "status", "createdByUid", "createdAt"]
+    },
+    "UserLicense": {
+      "title": "UserLicense",
+      "description": "Authoritative per-user license state enforced by server-side Firestore rules.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "licenseUsername": { "type": "string" },
+        "email": { "type": "string" },
+        "tier": { "type": "string", "enum": ["FREE", "PREMIUM", "LIFETIME", "OWNER"] },
+        "status": { "type": "string", "enum": ["FREE", "ACTIVE", "EXPIRED", "SUSPENDED", "REVOKED"] },
+        "planId": { "type": "string" },
+        "planName": { "type": "string" },
+        "activationCodeHash": { "type": "string" },
+        "maxDevices": { "type": "integer" },
+        "expiresAt": { "type": "timestamp" },
+        "lastVerifiedAt": { "type": "timestamp" },
+        "paymentStatus": { "type": "string", "enum": ["NONE", "PENDING_VERIFICATION", "VERIFIED", "NOT_REQUIRED"] },
+        "passcodeHash": { "type": "string" },
+        "passcodeSalt": { "type": "string" },
+        "hashAlgorithm": { "type": "string" },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["userId", "licenseUsername", "email", "tier", "status", "planId", "planName", "maxDevices", "paymentStatus", "createdAt", "updatedAt"]
+    },
+    "RegisteredDevice": {
+      "title": "RegisteredDevice",
+      "description": "Device registration bound to a licensed user account.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "deviceIdHash": { "type": "string" },
+        "deviceModel": { "type": "string" },
+        "androidVersion": { "type": "string" },
+        "appVersion": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "REVOKED"] },
+        "registeredAt": { "type": "timestamp" },
+        "lastSeenAt": { "type": "timestamp" }
+      },
+      "required": ["userId", "deviceIdHash", "deviceModel", "androidVersion", "appVersion", "status", "registeredAt", "lastSeenAt"]
+    },
+    "ActivationHistory": {
+      "title": "ActivationHistory",
+      "description": "Immutable licensing audit event log.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "action": { "type": "string" },
+        "detail": { "type": "string" },
+        "createdAt": { "type": "timestamp" }
+      },
+      "required": ["userId", "actorUid", "action", "detail", "createdAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Manual payment verification inquiry submitted by users and reviewed solely by Owner.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "planId": { "type": "string" },
+        "planName": { "type": "string" },
+        "amountInr": { "type": "integer" },
+        "referenceNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING_VERIFICATION", "VERIFIED", "REJECTED"] },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": ["userId", "email", "planId", "planName", "amountInr", "referenceNote", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Per-user authenticated Google profile owned strictly by userId."
+    },
+    "/license_config/{docId}": {
+      "schema": { "$ref": "#/entities/LicensePublicConfig" },
+      "description": "public doc readable by signed-in users; owner_private doc restricted strictly to verified Owner."
+    },
+    "/license_plans/{planId}": {
+      "schema": { "$ref": "#/entities/LicensePlan" },
+      "description": "Subscription & lifetime plan catalog readable by signed-in users, writable only by Owner."
+    },
+    "/activation_codes/{codeHash}": {
+      "schema": { "$ref": "#/entities/ActivationCode" },
+      "description": "Activation codes keyed by SHA-256 hash. List/create/delete restricted to Owner; atomic redeem permitted for signed-in user."
+    },
+    "/licenses/{userId}": {
+      "schema": { "$ref": "#/entities/UserLicense" },
+      "description": "Per-user license status with zero-trust atomic activation code validation."
+    },
+    "/registered_devices/{deviceDocId}": {
+      "schema": { "$ref": "#/entities/RegisteredDevice" },
+      "description": "Registered authorized devices scoped by userId or managed by Owner."
+    },
+    "/activation_history/{eventId}": {
+      "schema": { "$ref": "#/entities/ActivationHistory" },
+      "description": "Immutable licensing audit events."
+    },
+    "/payment_records/{recordId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Payment verification requests; customers can only submit PENDING_VERIFICATION."
+    }
+  }
+}

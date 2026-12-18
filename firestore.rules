@@ -1,0 +1,293 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isLicenseOwner() {
+      return isSignedIn() && (
+        (request.auth.token.email_verified == true
+          && request.auth.token.email == 'djbkbabudivana@gmail.com')
+        || (exists(/databases/$(database)/documents/license_config/owner_private)
+          && get(/databases/$(database)/documents/license_config/owner_private).data.ownerUid == request.auth.uid)
+      );
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.uid is string
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.email is string
+        && data.email.size() <= 200
+        && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1024))
+        && data.privacyAccepted is bool
+        && data.createdAt is timestamp
+        && data.createdAt <= request.time
+        && data.updatedAt is timestamp
+        && data.updatedAt <= request.time;
+    }
+
+    function isValidPublicConfig(data) {
+      return data.ownerBrand is string && data.ownerBrand.size() <= 80
+        && data.supportPhone is string && data.supportPhone.size() <= 30
+        && data.lifetimeCustomerEnabled is bool
+        && data.offlineGraceHours is int && data.offlineGraceHours >= 0 && data.offlineGraceHours <= 720
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOwnerPrivate(data) {
+      return data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128
+        && data.ownerName is string && data.ownerName.size() <= 80
+        && data.ownerUsername is string && data.ownerUsername.size() >= 3 && data.ownerUsername.size() <= 60
+        && (!('passcodeHash' in data) || (data.passcodeHash is string && data.passcodeHash.size() <= 256))
+        && (!('passcodeSalt' in data) || (data.passcodeSalt is string && data.passcodeSalt.size() <= 256))
+        && data.hashAlgorithm is string && data.hashAlgorithm.size() <= 60
+        && data.setupCompleted is bool
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidPlan(data) {
+      return data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 400
+        && data.tier in ['PREMIUM', 'LIFETIME']
+        && data.durationDays is int && data.durationDays >= 0 && data.durationDays <= 36500
+        && data.priceInr is int && data.priceInr >= 0 && data.priceInr <= 500000
+        && data.maxDevices is int && data.maxDevices >= 1 && data.maxDevices <= 25
+        && data.isActive is bool
+        && data.isLifetime is bool
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidActivationCode(data, codeHash) {
+      return data.codeHash is string && data.codeHash == codeHash && data.codeHash.size() == 64
+        && data.codePreview is string && data.codePreview.size() <= 32
+        && data.planId is string && data.planId.size() <= 80
+        && data.planName is string && data.planName.size() <= 80
+        && data.tier in ['PREMIUM', 'LIFETIME']
+        && data.durationDays is int && data.durationDays >= 0 && data.durationDays <= 36500
+        && data.maxDevices is int && data.maxDevices >= 1 && data.maxDevices <= 25
+        && data.status in ['UNUSED', 'REDEEMED', 'REVOKED']
+        && (!('assignedEmail' in data) || (data.assignedEmail is string && data.assignedEmail.size() <= 200))
+        && data.createdByUid is string && data.createdByUid.size() <= 128
+        && (!('redeemedByUid' in data) || (data.redeemedByUid is string && data.redeemedByUid.size() <= 128))
+        && (!('redeemedByUsername' in data) || (data.redeemedByUsername is string && data.redeemedByUsername.size() <= 60))
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && (!('redeemedAt' in data) || (data.redeemedAt is timestamp && data.redeemedAt <= request.time))
+        && (!('codeExpiresAt' in data) || data.codeExpiresAt is timestamp);
+    }
+
+    function isValidRedeemCodeUpdate(codeHash) {
+      let before = resource.data;
+      let after = request.resource.data;
+      return isSignedIn()
+        && before.status == 'UNUSED'
+        && (!('codeExpiresAt' in before) || before.codeExpiresAt > request.time)
+        && (!('assignedEmail' in before) || before.assignedEmail == '' || before.assignedEmail == request.auth.token.email)
+        && after.status == 'REDEEMED'
+        && after.redeemedByUid == request.auth.uid
+        && after.codeHash == before.codeHash
+        && after.codePreview == before.codePreview
+        && after.planId == before.planId
+        && after.planName == before.planName
+        && after.tier == before.tier
+        && after.durationDays == before.durationDays
+        && after.maxDevices == before.maxDevices
+        && after.createdByUid == before.createdByUid
+        && after.createdAt == before.createdAt
+        && isValidActivationCode(after, codeHash);
+    }
+
+    function isValidLicenseShape(data, userId) {
+      return data.userId is string && data.userId == userId
+        && data.licenseUsername is string && data.licenseUsername.size() >= 3 && data.licenseUsername.size() <= 60
+        && data.email is string && data.email.size() <= 200
+        && data.tier in ['FREE', 'PREMIUM', 'LIFETIME', 'OWNER']
+        && data.status in ['FREE', 'ACTIVE', 'EXPIRED', 'SUSPENDED', 'REVOKED']
+        && data.planId is string && data.planId.size() <= 80
+        && data.planName is string && data.planName.size() <= 80
+        && (!('activationCodeHash' in data) || (data.activationCodeHash is string && data.activationCodeHash.size() <= 64))
+        && data.maxDevices is int && data.maxDevices >= 1 && data.maxDevices <= 25
+        && (!('expiresAt' in data) || data.expiresAt is timestamp)
+        && (!('lastVerifiedAt' in data) || (data.lastVerifiedAt is timestamp && data.lastVerifiedAt <= request.time))
+        && data.paymentStatus in ['NONE', 'PENDING_VERIFICATION', 'VERIFIED', 'NOT_REQUIRED']
+        && (!('passcodeHash' in data) || (data.passcodeHash is string && data.passcodeHash.size() <= 256))
+        && (!('passcodeSalt' in data) || (data.passcodeSalt is string && data.passcodeSalt.size() <= 256))
+        && (!('hashAlgorithm' in data) || (data.hashAlgorithm is string && data.hashAlgorithm.size() <= 60))
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function matchesRedeemedCode(data, userId) {
+      let codeHash = data.activationCodeHash;
+      let preCode = get(/databases/$(database)/documents/activation_codes/$(codeHash)).data;
+      let postCode = getAfter(/databases/$(database)/documents/activation_codes/$(codeHash)).data;
+      return codeHash is string
+        && codeHash.size() == 64
+        && exists(/databases/$(database)/documents/activation_codes/$(codeHash))
+        && preCode.status == 'UNUSED'
+        && postCode.status == 'REDEEMED'
+        && postCode.redeemedByUid == userId
+        && data.tier == preCode.tier
+        && data.planId == preCode.planId
+        && data.planName == preCode.planName
+        && data.maxDevices == preCode.maxDevices
+        && data.status == 'ACTIVE'
+        && data.paymentStatus == 'VERIFIED';
+    }
+
+    function isValidDevice(data) {
+      return data.userId is string && data.userId.size() <= 128
+        && data.deviceIdHash is string && data.deviceIdHash.size() >= 8 && data.deviceIdHash.size() <= 128
+        && data.deviceModel is string && data.deviceModel.size() <= 120
+        && data.androidVersion is string && data.androidVersion.size() <= 40
+        && data.appVersion is string && data.appVersion.size() <= 40
+        && data.status in ['ACTIVE', 'REVOKED']
+        && data.registeredAt is timestamp && data.registeredAt <= request.time
+        && data.lastSeenAt is timestamp && data.lastSeenAt <= request.time;
+    }
+
+    function isValidHistory(data) {
+      return data.userId is string && data.userId.size() <= 128
+        && data.actorUid is string && data.actorUid == request.auth.uid
+        && data.action is string && data.action.size() <= 60
+        && data.detail is string && data.detail.size() <= 500
+        && data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.userId is string && data.userId.size() <= 128
+        && data.email is string && data.email.size() <= 200
+        && data.planId is string && data.planId.size() <= 80
+        && data.planName is string && data.planName.size() <= 80
+        && data.amountInr is int && data.amountInr >= 0 && data.amountInr <= 500000
+        && data.referenceNote is string && data.referenceNote.size() <= 300
+        && data.status in ['PENDING_VERIFICATION', 'VERIFIED', 'REJECTED']
+        && data.createdAt is timestamp && data.createdAt <= request.time
+        && data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Existing User Accounts
+    match /users/{userId} {
+      allow read: if isSelf(userId) || isLicenseOwner();
+      allow create: if isSelf(userId) && isValidUserAccount(request.resource.data, userId);
+      allow update: if isSelf(userId)
+        && isValidUserAccount(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isSelf(userId);
+    }
+
+    // License Configuration (split public vs owner-private so hashes never leak)
+    match /license_config/public {
+      allow read: if isSignedIn();
+      allow create, update: if isLicenseOwner() && isValidPublicConfig(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /license_config/owner_private {
+      allow read: if isLicenseOwner();
+      allow create, update: if isLicenseOwner() && isValidOwnerPrivate(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Subscription & Lifetime Plan Catalog
+    match /license_plans/{planId} {
+      allow read: if isSignedIn();
+      allow create, update: if isLicenseOwner() && isValidPlan(request.resource.data);
+      allow delete: if isLicenseOwner();
+    }
+
+    // Activation Codes (keyed by SHA-256 hash; never publicly listable)
+    match /activation_codes/{codeHash} {
+      allow get: if isSignedIn();
+      allow list: if isLicenseOwner();
+      allow create: if isLicenseOwner() && isValidActivationCode(request.resource.data, codeHash);
+      allow update: if (isLicenseOwner() && isValidActivationCode(request.resource.data, codeHash))
+        || isValidRedeemCodeUpdate(codeHash);
+      allow delete: if isLicenseOwner();
+    }
+
+    // User Licenses (server-enforced atomic redemption & Owner protection)
+    match /licenses/{userId} {
+      allow get: if isSelf(userId) || isLicenseOwner();
+      allow list: if isLicenseOwner();
+      allow create: if (isLicenseOwner() && isValidLicenseShape(request.resource.data, userId))
+        || (isSelf(userId)
+          && isValidLicenseShape(request.resource.data, userId)
+          && request.resource.data.tier == 'FREE'
+          && request.resource.data.status == 'FREE')
+        || (isSelf(userId)
+          && isValidLicenseShape(request.resource.data, userId)
+          && matchesRedeemedCode(request.resource.data, userId));
+      allow update: if (isLicenseOwner()
+          && isValidLicenseShape(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (resource.data.tier != 'OWNER' || (request.resource.data.tier == 'OWNER' && request.resource.data.status == 'ACTIVE')))
+        || (isSelf(userId)
+          && isValidLicenseShape(request.resource.data, userId)
+          && resource.data.tier != 'OWNER'
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && matchesRedeemedCode(request.resource.data, userId))
+        || (isSelf(userId)
+          && isValidLicenseShape(request.resource.data, userId)
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.tier == resource.data.tier
+          && request.resource.data.status == resource.data.status
+          && request.resource.data.planId == resource.data.planId
+          && request.resource.data.planName == resource.data.planName
+          && request.resource.data.maxDevices == resource.data.maxDevices
+          && request.resource.data.paymentStatus == resource.data.paymentStatus
+          && ((!('expiresAt' in resource.data) && !('expiresAt' in request.resource.data))
+            || (('expiresAt' in resource.data) && request.resource.data.expiresAt == resource.data.expiresAt)));
+      allow delete: if isSelf(userId) && resource.data.tier != 'OWNER';
+    }
+
+    // Registered Authorized Devices
+    match /registered_devices/{deviceDocId} {
+      allow read: if isLicenseOwner() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if (isLicenseOwner() && isValidDevice(request.resource.data))
+        || (isSignedIn()
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.status == 'ACTIVE'
+          && isValidDevice(request.resource.data));
+      allow update: if (isLicenseOwner() && isValidDevice(request.resource.data))
+        || (isSignedIn()
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.userId == resource.data.userId
+          && isValidDevice(request.resource.data));
+      allow delete: if isLicenseOwner() || (isSignedIn() && resource.data.userId == request.auth.uid);
+    }
+
+    // Immutable Activation & Audit History
+    match /activation_history/{eventId} {
+      allow read: if isLicenseOwner() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn() && isValidHistory(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Manual Payment Verification Records
+    match /payment_records/{recordId} {
+      allow read: if isLicenseOwner() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'PENDING_VERIFICATION'
+        && isValidPaymentRecord(request.resource.data);
+      allow update, delete: if isLicenseOwner();
+    }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
