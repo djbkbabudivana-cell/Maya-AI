@@ -1,5 +1,6 @@
 
 
+
 name: MAYA AI Android APK Build
 
 on:
@@ -14,7 +15,7 @@ permissions:
 jobs:
   build:
     name: Build MAYA AI APK
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     env:
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -30,29 +31,33 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Verify Android SDK
-        run: |
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          ls -la "$ANDROID_HOME"
-          ls -la "$ANDROID_HOME/cmdline-tools"
-
-      - name: Configure Android SDK
+      - name: Install Android 17 SDK
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
 
-          if [ ! -f "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager not found"
-            find "$ANDROID_HOME/cmdline-tools" -name sdkmanager
-            exit 1
-          fi
+          test -f "$SDKMANAGER"
 
-          yes | "$SDKMANAGER" --licenses
+          yes | "$SDKMANAGER" --licenses || true
 
           "$SDKMANAGER" --install \
             "platform-tools" \
-            "platforms;android-37" \
+            "platforms;android-37.0" \
             "build-tools;37.0.0"
+
+      - name: Fix Android 37 SDK Compatibility
+        run: |
+          cd "$ANDROID_HOME/platforms"
+
+          if [ ! -d android-37.0 ]; then
+            echo "Android 37.0 platform not installed"
+            exit 1
+          fi
+
+          if [ ! -e android-37 ]; then
+            ln -s android-37.0 android-37
+          fi
+
+          ls -la
 
       - name: Set Up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -63,12 +68,11 @@ jobs:
         run: |
           test -d app
           test -f app/build.gradle.kts -o -f app/build.gradle
-
-          echo "Project files verified"
+          echo "Project verified"
 
       - name: Build Debug APK
         run: |
-          if [ -f "./gradlew" ]; then
+          if [ -f ./gradlew ]; then
             chmod +x ./gradlew
             ./gradlew --no-daemon :app:assembleDebug
           else
@@ -77,8 +81,12 @@ jobs:
 
       - name: Verify APK
         run: |
-          find app/build/outputs/apk/debug -name "*.apk" -type f
-          test -n "$(find app/build/outputs/apk/debug -name "*.apk" -type f)"
+          APK=$(find app/build/outputs/apk/debug \
+            -name "*.apk" -type f | head -n 1)
+
+          test -n "$APK"
+          echo "APK created: $APK"
+          ls -lh "$APK"
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
